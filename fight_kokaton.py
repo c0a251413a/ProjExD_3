@@ -267,6 +267,7 @@ def main():
     beams = []  # Beamクラスのインスタンスを複数扱うための空のリスト
     exps = []  # Explosionクラスのインスタンスを複数扱うための空のリスト
     shot_times = []  # スペースキー押下時刻（ミリ秒）を記録するリスト
+    last_beam_time = -1200  # 通常ビームの最終発射時刻（ミリ秒）
     score = Score()
     clock = pg.time.Clock()
     tmr = 0
@@ -283,11 +284,13 @@ def main():
                 shot_times.append(now)
                 shot_times = [t for t in shot_times if now - t <= 1000]
                 if len(shot_times) >= 3:
-                    # 1秒以内に3回連打で3倍速・壁反射ビームを発射
+                    # 1秒以内に3回連打で3倍速・壁反射ビームをクールタイムなしで発射
                     beams.append(HyperBeam(bird))
                     shot_times.clear()
-                else:
+                elif now - last_beam_time >= 1200:
+                    # 通常ビームは1.2秒（1200ミリ秒）のクールタイム経過後に発射
                     beams.append(Beam(bird))
+                    last_beam_time = now
         screen.blit(bg_img, [0, 0])
 
         for i, bomb in enumerate(bombs):
