@@ -250,6 +250,17 @@ def main():
         for exp in exps:
             exp.update(screen)
         score.update(screen)
+
+        if len(bombs) == 0:
+            # すべての爆弾を打ち落としたら，Clear!を2秒間表示して終了する
+            fonto = pg.font.Font(None, 80)
+            txt = fonto.render("Clear!", True, (0, 0, 255))
+            txt_rct = txt.get_rect(center=(WIDTH//2, HEIGHT//2))
+            screen.blit(txt, txt_rct)
+            pg.display.update()
+            time.sleep(2)
+            return
+
         pg.display.update()
         tmr += 1
         clock.tick(50)
