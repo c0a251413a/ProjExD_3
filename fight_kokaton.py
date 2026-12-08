@@ -58,6 +58,7 @@ class Bird:
         self.img = __class__.imgs[self.dire]
         self.rct: pg.Rect = self.img.get_rect()
         self.rct.center = xy
+        self.invincible = 100  # 初期無敵時間（50fps × 2秒）
 
     def change_img(self, num: int, screen: pg.Surface):
         """
@@ -70,7 +71,7 @@ class Bird:
 
     def update(self, key_lst: list[bool], screen: pg.Surface):
         """
-        押下キーに応じてこうかとんを移動させる
+        押下キーに応じてこうかとんを移動させる（無敵時間中は点滅描画）
         引数1 key_lst：押下キーの真理値リスト
         引数2 screen：画面Surface
         """
@@ -85,7 +86,13 @@ class Bird:
         if not (sum_mv[0] == 0 and sum_mv[1] == 0):
             self.dire = tuple(sum_mv)
             self.img = __class__.imgs[self.dire]
-        screen.blit(self.img, self.rct)
+
+        if self.invincible > 0:
+            self.invincible -= 1
+            if (self.invincible // 5) % 2 == 0:
+                screen.blit(self.img, self.rct)
+        else:
+            screen.blit(self.img, self.rct)
 
 
 class Beam:
@@ -262,7 +269,7 @@ def main():
         screen.blit(bg_img, [0, 0])
 
         for bomb in bombs:
-            if bird.rct.colliderect(bomb.rct):
+            if bird.invincible == 0 and bird.rct.colliderect(bomb.rct):
                 # ゲームオーバー時に，こうかとん画像を切り替え，1秒間表示させる
                 bird.change_img(8, screen)
                 fonto = pg.font.Font(None, 80)
