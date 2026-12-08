@@ -187,6 +187,14 @@ class Bomb:
         self.rct.center = random.randint(0, WIDTH), random.randint(0, HEIGHT)
         self.vx, self.vy = +5, +5
 
+    def speed_up(self, rate: float = 1.1):
+        """
+        爆弾の移動速度をrate倍にする
+        引数 rate：速度の倍率（デフォルト1.1）
+        """
+        self.vx *= rate
+        self.vy *= rate
+
     def update(self, screen: pg.Surface):
         """
         爆弾を速度ベクトルself.vx, self.vyに基づき移動させる
@@ -267,6 +275,9 @@ def main():
             if event.type == pg.QUIT:
                 return
             if event.type == pg.KEYDOWN and event.key == pg.K_SPACE:
+                for bomb in bombs:
+                    if bomb is not None:
+                        bomb.speed_up(1.1)  # スペースキー押下のたびに爆弾の速度を1.1倍にする
                 now = pg.time.get_ticks()
                 bird.parry_until = now + 150  # 0.15秒（150ミリ秒）間は近接打ち落とし有効
                 shot_times.append(now)
