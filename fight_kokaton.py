@@ -56,9 +56,18 @@ class Bird:
         """
         self.dire = (+5, 0)
         self.img = __class__.imgs[self.dire]
+        self.parry_img = pg.transform.rotozoom(pg.image.load("fig/9.png"), 0, 0.9)
         self.rct: pg.Rect = self.img.get_rect()
         self.rct.center = xy
         self.invincible = 100  # 初期無敵時間（50fps × 2秒）
+        self.parry_until = 0  # 打ち落とし有効期限（ミリ秒）
+
+    def is_parrying(self) -> bool:
+        """
+        スペースキー押下から0.15秒以内かを判定する
+        戻り値：有効時間内ならTrue，それ以外はFalse
+        """
+        return pg.time.get_ticks() < self.parry_until
 
     def change_img(self, num: int, screen: pg.Surface):
         """
@@ -71,7 +80,7 @@ class Bird:
 
     def update(self, key_lst: list[bool], screen: pg.Surface):
         """
-        押下キーに応じてこうかとんを移動させる（無敵時間中は点滅描画）
+        押下キーに応じてこうかとんを移動させる（無敵時間中は点滅，打ち落とし中は9.pngを描画）
         引数1 key_lst：押下キーの真理値リスト
         引数2 screen：画面Surface
         """
@@ -87,12 +96,13 @@ class Bird:
             self.dire = tuple(sum_mv)
             self.img = __class__.imgs[self.dire]
 
+        current_img = self.parry_img if self.is_parrying() else self.img
         if self.invincible > 0:
             self.invincible -= 1
-            if (self.invincible // 5) % 2 == 0:
-                screen.blit(self.img, self.rct)
+            if (self.invincible // 5) % 2 == 0 or self.is_parrying():
+                screen.blit(current_img, self.rct)
         else:
-            screen.blit(self.img, self.rct)
+            screen.blit(current_img, self.rct)
 
 
 class Beam:
@@ -258,6 +268,7 @@ def main():
                 return
             if event.type == pg.KEYDOWN and event.key == pg.K_SPACE:
                 now = pg.time.get_ticks()
+                bird.parry_until = now + 150  # 0.15秒（150ミリ秒）間は近接打ち落とし有効
                 shot_times.append(now)
                 shot_times = [t for t in shot_times if now - t <= 1000]
                 if len(shot_times) >= 3:
@@ -268,16 +279,22 @@ def main():
                     beams.append(Beam(bird))
         screen.blit(bg_img, [0, 0])
 
-        for bomb in bombs:
-            if bird.invincible == 0 and bird.rct.colliderect(bomb.rct):
-                # ゲームオーバー時に，こうかとん画像を切り替え，1秒間表示させる
-                bird.change_img(8, screen)
-                fonto = pg.font.Font(None, 80)
-                txt = fonto.render("Game Over", True, (255, 0, 0))
-                screen.blit(txt, [WIDTH//2-150, HEIGHT//2])
-                pg.display.update()
-                time.sleep(1)
-                return
+        for i, bomb in enumerate(bombs):
+            if bomb is not None and bird.rct.colliderect(bomb.rct):
+                if bird.is_parrying():
+                    # スペースキー押下から0.15秒以内なら爆弾を打ち落とし爆発させる
+                    bombs[i] = None
+                    score.value += 1
+                    exps.append(Explosion(bomb))
+                elif bird.invincible == 0:
+                    # ゲームオーバー時に，こうかとん画像を切り替え，1秒間表示させる
+                    bird.change_img(8, screen)
+                    fonto = pg.font.Font(None, 80)
+                    txt = fonto.render("Game Over", True, (255, 0, 0))
+                    screen.blit(txt, [WIDTH//2-150, HEIGHT//2])
+                    pg.display.update()
+                    time.sleep(1)
+                    return
 
         for i, bomb in enumerate(bombs):
             for j, beam in enumerate(beams):
