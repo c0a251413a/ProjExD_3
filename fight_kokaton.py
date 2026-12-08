@@ -171,7 +171,7 @@ def main():
     bg_img = pg.image.load("fig/pg_bg.jpg")
     bird = Bird((300, 200))
     bombs = [Bomb((255, 0, 0), 10) for _ in range(NUM_OF_BOMBS)]
-    beam = None  # ゲーム初期化時にはビームは存在しない
+    beams = []  # Beamクラスのインスタンスを複数扱うための空のリスト
     score = Score()
     clock = pg.time.Clock()
     tmr = 0
@@ -180,8 +180,8 @@ def main():
             if event.type == pg.QUIT:
                 return
             if event.type == pg.KEYDOWN and event.key == pg.K_SPACE:
-                # スペースキー押下でBeamクラスのインスタンス生成
-                beam = Beam(bird)
+                # スペースキー押下でBeamクラスのインスタンス生成，リストにappend
+                beams.append(Beam(bird))
         screen.blit(bg_img, [0, 0])
 
         for bomb in bombs:
@@ -196,20 +196,23 @@ def main():
                 return
 
         for i, bomb in enumerate(bombs):
-            if beam is not None:
-                if beam.rct.colliderect(bomb.rct):
-                    # ビームと爆弾が衝突したら両方を消滅させ，こうかとんが喜ぶ
-                    beam = None
-                    bombs[i] = None
-                    bird.change_img(6, screen)
-                    score.value += 1
-                    pg.display.update()
+            for j, beam in enumerate(beams):
+                if beams[j] is not None and bombs[i] is not None:
+                    if beam.rct.colliderect(bomb.rct):
+                        # ビームと爆弾が衝突したら両方を消滅させ，こうかとんが喜ぶ
+                        beams[j] = None
+                        bombs[i] = None
+                        bird.change_img(6, screen)
+                        score.value += 1
+                        pg.display.update()
         bombs = [bomb for bomb in bombs if bomb is not None]
+        beams = [beam for beam in beams if beam is not None]
 
         key_lst = pg.key.get_pressed()
         bird.update(key_lst, screen)
-        if beam is not None:
+        for beam in beams:
             beam.update(screen)
+        beams = [beam for beam in beams if check_bound(beam.rct) == (True, True)]
         for bomb in bombs:
             bomb.update(screen)
         score.update(screen)
