@@ -114,6 +114,45 @@ class Beam:
             screen.blit(self.img, self.rct)
 
 
+class HyperBeam(Beam):
+    """
+    1秒間に3回連打したときに放たれる3倍速・壁反射ビームに関するクラス
+    """
+    def __init__(self, bird: "Bird"):
+        """
+        通常ビームの3倍の速度で壁反射するビームSurfaceを生成する
+        引数 bird：ビームを放つこうかとん（Birdインスタンス）
+        """
+        super().__init__(bird)
+        self.vx *= 3
+        self.vy *= 3
+        angle = math.degrees(math.atan2(-self.vy, self.vx))
+        self.orig_img = pg.image.load("fig/beam.png")
+        self.img = pg.transform.rotozoom(self.orig_img, angle, 1.3)
+        self.rct = self.img.get_rect()
+        self.rct.centerx = bird.rct.centerx + bird.rct.width * self.vx // 15
+        self.rct.centery = bird.rct.centery + bird.rct.height * self.vy // 15
+        self.life = 150  # 反射ビームの生存時間（50fps × 3秒）
+
+    def update(self, screen: pg.Surface):
+        """
+        壁で反射しながら速度ベクトルself.vx, self.vyに基づき移動させる
+        引数 screen：画面Surface
+        """
+        yoko, tate = check_bound(self.rct)
+        if not yoko:
+            self.vx *= -1
+        if not tate:
+            self.vy *= -1
+        if not yoko or not tate:
+            angle = math.degrees(math.atan2(-self.vy, self.vx))
+            self.img = pg.transform.rotozoom(self.orig_img, angle, 1.3)
+        self.rct.move_ip(self.vx, self.vy)
+        self.life -= 1
+        if self.life > 0:
+            screen.blit(self.img, self.rct)
+
+
 class Bomb:
     """
     爆弾に関するクラス
@@ -202,6 +241,7 @@ def main():
     bombs = [Bomb((255, 0, 0), 10) for _ in range(NUM_OF_BOMBS)]
     beams = []  # Beamクラスのインスタンスを複数扱うための空のリスト
     exps = []  # Explosionクラスのインスタンスを複数扱うための空のリスト
+    shot_times = []  # スペースキー押下時刻（ミリ秒）を記録するリスト
     score = Score()
     clock = pg.time.Clock()
     tmr = 0
@@ -210,8 +250,15 @@ def main():
             if event.type == pg.QUIT:
                 return
             if event.type == pg.KEYDOWN and event.key == pg.K_SPACE:
-                # スペースキー押下でBeamクラスのインスタンス生成，リストにappend
-                beams.append(Beam(bird))
+                now = pg.time.get_ticks()
+                shot_times.append(now)
+                shot_times = [t for t in shot_times if now - t <= 1000]
+                if len(shot_times) >= 3:
+                    # 1秒以内に3回連打で3倍速・壁反射ビームを発射
+                    beams.append(HyperBeam(bird))
+                    shot_times.clear()
+                else:
+                    beams.append(Beam(bird))
         screen.blit(bg_img, [0, 0])
 
         for bomb in bombs:
@@ -244,7 +291,11 @@ def main():
         bird.update(key_lst, screen)
         for beam in beams:
             beam.update(screen)
-        beams = [beam for beam in beams if check_bound(beam.rct) == (True, True)]
+        beams = [
+            beam for beam in beams
+            if (isinstance(beam, HyperBeam) and beam.life > 0)
+            or (not isinstance(beam, HyperBeam) and check_bound(beam.rct) == (True, True))
+        ]
         for bomb in bombs:
             bomb.update(screen)
         for exp in exps:
